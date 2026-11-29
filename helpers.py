@@ -1,31 +1,27 @@
 import hashlib
 import hmac
+import secrets
 from typing import Optional
 
-def generate_address_checksum(address: str) -> str:
-    """Checksum verification for hex addresses."""
-    address = address.lower().replace("0x", "")
-    address_hash = hashlib.sha3_256(address.encode()).hexdigest()
-    checksum = "0x"
-    for i in range(len(address)):
-        if int(address_hash[i], 16) >= 8:
-            checksum += address[i].upper()
-        else:
-            checksum += address[i]
-    return checksum
+def generate_nonce(length: int = 16) -> str:
+    return secrets.token_hex(length)
 
-def validate_mnemonic(mnemonic: str) -> bool:
-    """Validation logic for bip39 phrases."""
-    parts = mnemonic.split()
-    return len(parts) in [12, 24]
+def sign_payload(secret: str, message: str) -> str:
+    return hmac.new(
+        secret.encode(),
+        message.encode(),
+        hashlib.sha256
+    ).hexdigest()
 
-def derive_key_path(path: str) -> Optional[list[int]]:
-    """Transformation of derivation strings to indices."""
-    try:
-        return [int(x.rstrip("'")) for x in path.split("/")[1:]]
-    except (ValueError, AttributeError):
-        return None
+def validate_address_format(address: str, prefix: str = '0x') -> bool:
+    if not address.startswith(prefix):
+        return False
+    return len(address) == 42 and all(c in '0123456789abcdefABCDEF' for c in address[2:])
 
-def sanitize_input(value: str) -> str:
-    """Standardization of hexadecimal input strings."""
-    return value.strip().lower()
+def format_amount(amount: float, decimals: int = 8) -> str:
+    return f"{amount:.{decimals}f}".rstrip('0').rstrip('.')
+
+def mask_key(key: str, visible_chars: int = 4) -> str:
+    if len(key) <= visible_chars * 2:
+        return "*" * len(key)
+    return f"{key[:visible_chars]}...{key[-visible_chars:]}"
