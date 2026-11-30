@@ -1,34 +1,44 @@
-import re
+import hashlib
+import hmac
+import time
+from typing import Dict, Any, Optional
 
-class WalletHandler:
-    def __init__(self):
-        self.address_pattern = re.compile(r'^(0x)?[0-9a-fA-F]{40}$')
+class CryptoHandler:
+    def __init__(self, api_key: str, api_secret: str):
+        self.api_key = api_key
+        self.api_secret = api_secret.encode('utf-8')
 
-    def validate_input(self, address: str, amount: float) -> bool:
-        if not self.address_pattern.match(address):
-            return False
-        if not isinstance(amount, (int, float)) or amount <= 0:
-            return False
-        return True
+    def generate_signature(self, payload: str) -> str:
+        return hmac.new(
+            self.api_secret,
+            payload.encode('utf-8'),
+            hashlib.sha256
+        ).hexdigest()
 
-    def process_queue(self, tasks: list):
-        for task in tasks:
-            address = task.get('address')
-            amount = task.get('amount', 0)
+    def format_request_headers(self, payload: str) -> Dict[str, str]:
+        return {
+            'X-API-KEY': self.api_key,
+            'X-SIGNATURE': self.generate_signature(payload),
+            'X-TIMESTAMP': str(int(time.time() * 1000))
+        }
 
-            if not self.validate_input(address, amount):
-                print(f'Invalid transaction data: {address}')
-                continue
+    @staticmethod
+    def sanitize_wallet_address(address: str) -> str:
+        return address.strip().lower()
 
-            self.execute_transfer(address, amount)
+    @staticmethod
+    def validate_amount(amount: Any) -> float:
+        try:
+            value = float(amount)
+            if value < 0:
+                raise ValueError('Negative amount')
+            return value
+        except (TypeError, ValueError):
+            raise ValueError('Invalid numeric format for crypto amount')
 
-    def execute_transfer(self, address: str, amount: float):
-        print(f'Transferring {amount} to {address}')
-
-if __name__ == '__main__':
-    handler = WalletHandler()
-    data = [
-        {'address': '0x1234567890abcdef1234567890abcdef12345678', 'amount': 1.5},
-        {'address': 'invalid-address', 'amount': 0.1}
-    ]
-    handler.process_queue(data)
+    def process_transaction(self, tx_data: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            'recipient': self.sanitize_wallet_address(tx_data.get('to', '')),
+            'amount': self.validate_amount(tx_data.get('amount', 0)),
+            'processed_at': time.time()
+        }
