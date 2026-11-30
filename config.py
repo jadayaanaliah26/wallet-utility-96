@@ -1,32 +1,31 @@
-import json
 import os
+import json
 from typing import Any, Dict
 
-DEFAULT_CONFIG = {
-    "network": "mainnet",
-    "timeout": 30,
-    "retry_attempts": 3,
-    "fee_multiplier": 1.2
-}
-
 class ConfigLoader:
-    def __init__(self, path: str = "config.json"):
-        self.path = path
-        self.config = DEFAULT_CONFIG.copy()
-        self._load()
+    DEFAULTS = {
+        "network": "mainnet",
+        "timeout": 30,
+        "retry_attempts": 3
+    }
 
-    def _load(self) -> None:
+    def __init__(self, config_path: str = "config.json"):
+        self.path = config_path
+        self.data = self._load()
+
+    def _load(self) -> Dict[str, Any]:
+        config = self.DEFAULTS.copy()
         if os.path.exists(self.path):
-            try:
-                with open(self.path, "r") as f:
-                    user_config = json.load(f)
-                    self.config.update(user_config)
-            except (json.JSONDecodeError, IOError):
-                pass
+            with open(self.path, "r") as f:
+                try:
+                    file_data = json.load(f)
+                    config.update(file_data)
+                except json.JSONDecodeError:
+                    pass
+        return config
 
     def get(self, key: str, default: Any = None) -> Any:
-        return self.config.get(key, default)
+        return self.data.get(key, default)
 
-    @property
-    def all(self) -> Dict[str, Any]:
-        return self.config.copy()
+    def __getitem__(self, key: str) -> Any:
+        return self.data[key]
