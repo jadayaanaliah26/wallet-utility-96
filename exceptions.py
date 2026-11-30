@@ -6,25 +6,31 @@ class InsufficientFundsError(WalletError):
     """Raised when transaction amount exceeds balance"""
 
 
+class ConnectionTimeoutError(WalletError):
+    """Raised when network node fails to respond"""
+
+
 class InvalidAddressError(WalletError):
-    """Raised for malformed crypto addresses"""
+    """Raised when address format validation fails"""
 
 
-class NetworkTimeoutError(WalletError):
-    """Raised when node connectivity fails"""
+class DecryptionError(WalletError):
+    """Raised when private key decryption fails"""
 
 
-class SigningError(WalletError):
-    """Raised when transaction signature fails"""
+class TransactionBroadcastError(WalletError):
+    """Raised when node rejects signed transaction"""
 
 
-def handle_wallet_exception(e: Exception) -> dict:
+def handle_wallet_exception(e: Exception) -> str:
     if isinstance(e, InsufficientFundsError):
-        return {"status": "error", "code": 402, "message": str(e)}
+        return "Insufficient balance for transaction"
+    if isinstance(e, ConnectionTimeoutError):
+        return "Node connection timeout"
     if isinstance(e, InvalidAddressError):
-        return {"status": "error", "code": 400, "message": str(e)}
-    if isinstance(e, NetworkTimeoutError):
-        return {"status": "error", "code": 503, "message": "node offline"}
-    if isinstance(e, SigningError):
-        return {"status": "error", "code": 403, "message": "invalid credentials"}
-    return {"status": "error", "code": 500, "message": "internal system failure"}
+        return "Malformatted wallet address"
+    if isinstance(e, DecryptionError):
+        return "Key decryption failed"
+    if isinstance(e, TransactionBroadcastError):
+        return "Network broadcast rejection"
+    return "Unknown system error"
