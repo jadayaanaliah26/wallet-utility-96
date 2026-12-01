@@ -1,23 +1,26 @@
-import time
-import functools
-import logging
-from typing import Callable, Any
+import re
+from typing import Union
 
-logger = logging.getLogger(__name__)
+ADDRESS_PATTERNS = {
+    'btc': r'^(1|3|bc1)[a-zA-HJ-NP-Z0-9]{25,59}$',
+    'eth': r'^0x[a-fA-F0-9]{40}$',
+    'sol': r'^[1-9A-HJ-NP-Za-km-z]{32,44}$'
+}
 
-def retry(exceptions: tuple, tries: int = 3, delay: float = 1.0, backoff: float = 2.0) -> Callable:
-    def decorator(func: Callable) -> Callable:
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs) -> Any:
-            mtries, mdelay = tries, delay
-            while mtries > 1:
-                try:
-                    return func(*args, **kwargs)
-                except exceptions as e:
-                    logger.warning(f"{func.__name__} failed: {e}. Retrying in {mdelay}s...")
-                    time.sleep(mdelay)
-                    mtries -= 1
-                    mdelay *= backoff
-            return func(*args, **kwargs)
-        return wrapper
-    return decorator
+def validate_address(address: str, chain: str) -> bool:
+    pattern = ADDRESS_PATTERNS.get(chain.lower())
+    if not pattern:
+        raise ValueError(f'unsupported chain: {chain}')
+    return bool(re.match(pattern, address))
+
+def sanitize_amount(amount: Union[str, float, int]) -> float:
+    try:
+        value = float(amount)
+        if value < 0:
+            raise ValueError('negative amount')
+        return round(value, 8)
+    except (ValueError, TypeError):
+        raise ValueError('invalid numeric format')
+
+def validate_transaction_hex(tx_hash: str) -> bool:
+    return bool(re.fullmatch(r'[a-fA-F0-9]{64}', tx_hash))
