@@ -1,26 +1,31 @@
-import json
-from typing import Dict, Any, List
+import re
 
 class WalletProcessor:
-    def __init__(self, config: Dict[str, Any]):
-        self.config = config
+    ADDRESS_PATTERN = re.compile(r'^0x[a-fA-F0-9]{40}$')
 
-    def sanitize_transaction(self, tx: Dict[str, Any]) -> Dict[str, Any]:
-        return {
-            "hash": tx.get("hash"),
-            "amount": float(tx.get("value", 0)),
-            "recipient": tx.get("to"),
-            "status": "processed"
-        }
+    def __init__(self, transactions):
+        self.transactions = transactions
 
-    def process_batch(self, transactions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        return [self.sanitize_transaction(tx) for tx in transactions]
+    def validate(self, tx):
+        if not isinstance(tx.get('amount'), (int, float)) or tx['amount'] <= 0:
+            return False
+        if not self.ADDRESS_PATTERN.match(tx.get('address', '')):
+            return False
+        return True
 
-    @staticmethod
-    def format_output(data: Any) -> str:
-        return json.dumps(data, indent=2)
+    def process(self):
+        results = []
+        for tx in self.transactions:
+            if self.validate(tx):
+                results.append({'status': 'success', 'data': tx})
+            else:
+                results.append({'status': 'invalid', 'data': tx})
+        return results
 
-if __name__ == "__main__":
-    processor = WalletProcessor({"network": "mainnet"})
-    sample_txs = [{"hash": "0x123", "value": "0.5", "to": "0xabc"}]
-    print(processor.format_output(processor.process_batch(sample_txs)))
+if __name__ == '__main__':
+    raw_data = [
+        {'address': '0x1234567890123456789012345678901234567890', 'amount': 1.5},
+        {'address': 'invalid_addr', 'amount': 0.1}
+    ]
+    processor = WalletProcessor(raw_data)
+    print(processor.process())
