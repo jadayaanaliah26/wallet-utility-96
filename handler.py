@@ -1,25 +1,27 @@
-import time
-import functools
-import requests
-from typing import Callable, Any
+import hashlib
+import hmac
+import secrets
+from typing import Optional
 
-def retry_on_failure(max_retries: int = 3, delay: float = 1.0):
-    def decorator(func: Callable):
-        @functools.wraps(func)
-        def wrapper(*args, **kwargs) -> Any:
-            last_exception = None
-            for attempt in range(max_retries):
-                try:
-                    return func(*args, **kwargs)
-                except (requests.RequestException, ConnectionError) as e:
-                    last_exception = e
-                    time.sleep(delay * (2 ** attempt))
-            raise last_exception
-        return wrapper
-    return decorator
+def generate_wallet_seed(length: int = 32) -> str:
+    return secrets.token_hex(length)
 
-@retry_on_failure(max_retries=3, delay=2.0)
-def fetch_wallet_balance(api_url: str) -> dict:
-    response = requests.get(api_url, timeout=10)
-    response.raise_for_status()
-    return response.json()
+def compute_hmac_signature(key: str, message: str) -> str:
+    return hmac.new(
+        key.encode('utf-8'),
+        message.encode('utf-8'),
+        hashlib.sha256
+    ).hexdigest()
+
+def validate_address_format(address: str, prefix: str = '0x') -> bool:
+    if not address.startswith(prefix):
+        return False
+    return len(address) == 42 and all(c in '0123456789abcdefABCDEF' for c in address[2:])
+
+def format_crypto_amount(amount: float, decimals: int = 8) -> str:
+    return f"{amount:.{decimals}f}"
+
+def mask_private_key(key: str) -> str:
+    if len(key) < 8:
+        return "****"
+    return f"{key[:4]}{'*' * (len(key) - 8)}{key[-4:]}"
